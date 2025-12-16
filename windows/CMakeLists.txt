@@ -8,4 +8,12 @@ cmake_minimum_required(VERSION 3.14)
 set(PROJECT_NAME "llama_cpp_dart")
 project(${PROJECT_NAME} LANGUAGES CXX)
 
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../src" src)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/prebuilt/llama_cpp_dart.dll")
+  message(STATUS "Using prebuilt library from ${CMAKE_CURRENT_SOURCE_DIR}/prebuilt/llama_cpp_dart.dll")
+  add_library(llama_cpp_dart SHARED IMPORTED)
+  set_property(TARGET llama_cpp_dart PROPERTY IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/prebuilt/llama_cpp_dart.dll")
+  # Installation on Windows might need adjustments depending on how Flutter handles dlls,
+  # but linking against it is the main step.
+else()
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../src" src)
+endif()

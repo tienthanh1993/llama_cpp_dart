@@ -18,6 +18,9 @@ Pod::Spec.new do |s|
     s.swift_version = '5.0'
     
     # Add dependency on the llama.cpp library if needed
+    if File.exist?('Llama.xcframework')
+      s.vendored_frameworks = 'Llama.xcframework'
+    end
     # s.vendored_libraries = 'Libraries/libllama.dylib'
     # s.xcconfig = { 'OTHER_LDFLAGS' => '-force_load $(PODS_ROOT)/llama_cpp_dart/Libraries/libllama.dylib' }
   end
