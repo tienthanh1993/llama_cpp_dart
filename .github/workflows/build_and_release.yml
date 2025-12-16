@@ -1,0 +1,147 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Android NDK
+        run: |
+            echo "y" | ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager --install "ndk;29.0.13846066"
+
+      - name: Build Android AAR
+        working-directory: android
+        run: |
+          chmod +x build-android-aar.sh
+          ./build-android-aar.sh
+
+      - name: Find AAR
+        id: find_aar
+        run: echo "aar_path=$(find android/llamalib/build/outputs/aar -name '*.aar' | head -n 1)" >> $GITHUB_OUTPUT
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-aar
+          path: ${{ steps.find_aar.outputs.aar_path }}
+
+  build-apple:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build for macOS and iOS
+        working-directory: darwin
+        run: |
+          chmod +x run_build.sh
+
+          # MAC_ARM64
+          ./run_build.sh ../src/llama.cpp "ADHOC" "MAC_ARM64"
+
+          # OS64 (iOS Device)
+          ./run_build.sh ../src/llama.cpp "ADHOC" "OS64"
+
+          # SIMULATOR64 (iOS Simulator x86_64)
+          ./run_build.sh ../src/llama.cpp "ADHOC" "SIMULATOR64"
+
+          # SIMULATORARM64 (iOS Simulator arm64)
+          ./run_build.sh ../src/llama.cpp "ADHOC" "SIMULATORARM64"
+
+      - name: Create XCFramework
+        working-directory: darwin
+        run: |
+          chmod +x create_xcframework.sh
+          ./create_xcframework.sh
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: llama-xcframework
+          path: darwin/dist/Llama.xcframework
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake build-essential
+
+      - name: Configure CMake
+        working-directory: linux
+        run: cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        working-directory: linux
+        run: cmake --build build --config Release
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-so
+          path: linux/build/libllama_cpp_dart.so
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Configure CMake
+        working-directory: windows
+        run: cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        working-directory: windows
+        run: cmake --build build --config Release
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-dll
+          path: windows/build/Release/llama_cpp_dart.dll
+
+  release:
+    needs: [build-android, build-apple, build-linux, build-windows]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Zip XCFramework
+        run: |
+          cd artifacts/llama-xcframework
+          zip -r Llama.xcframework.zip Llama.xcframework
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            artifacts/android-aar/*.aar
+            artifacts/linux-so/*.so
+            artifacts/windows-dll/*.dll
+            artifacts/llama-xcframework/Llama.xcframework.zip

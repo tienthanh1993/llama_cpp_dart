@@ -9,4 +9,12 @@ project(${PROJECT_NAME} LANGUAGES CXX)
 
 include(GNUInstallDirs)
 set(CMAKE_INSTALL_LIBDIR lib)
-add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../src" src)
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/prebuilt/libllama_cpp_dart.so")
+  message(STATUS "Using prebuilt library from ${CMAKE_CURRENT_SOURCE_DIR}/prebuilt/libllama_cpp_dart.so")
+  add_library(llama_cpp_dart SHARED IMPORTED)
+  set_property(TARGET llama_cpp_dart PROPERTY IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/prebuilt/libllama_cpp_dart.so")
+  install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/prebuilt/libllama_cpp_dart.so" DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+else()
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../src" src)
+endif()

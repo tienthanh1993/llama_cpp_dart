@@ -43,10 +43,23 @@ android {
         }
     }
 
-    externalNativeBuild {
-        cmake {
-            path '../../src/CMakeLists.txt'
-            version '3.22.1'
+    // Check if jniLibs contains any .so files
+    def jniLibsDir = new File(projectDir, "src/main/jniLibs")
+    def hasPrebuiltLibs = false
+    if (jniLibsDir.exists()) {
+        jniLibsDir.eachDir { dir ->
+            if (dir.listFiles().any { it.name.endsWith('.so') }) {
+                hasPrebuiltLibs = true
+            }
+        }
+    }
+
+    if (!hasPrebuiltLibs && !project.hasProperty('skipExternalNativeBuild')) {
+        externalNativeBuild {
+            cmake {
+                path '../../src/CMakeLists.txt'
+                version '3.22.1'
+            }
         }
     }
 
